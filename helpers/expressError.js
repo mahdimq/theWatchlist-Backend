@@ -1,12 +1,8 @@
 class ExpressError extends Error {
-	constructor(message, status) {
-		super();
-		this.message = message;
-		this.status = status;
-		if (process.env.NODE_ENV != 'test') {
-			console.error(this.stack);
-		}
-	}
+  constructor(message, status = 500) {
+    super(message);
+    this.status = status;
+  }
 }
 
 module.exports = ExpressError;

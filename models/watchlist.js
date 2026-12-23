@@ -1,68 +1,29 @@
 const db = require('../db');
-const ExpressError = require('../helpers/expressError');
 const Movie = require('./movie');
-
-/** Related functions for users. */
-
+const MovieApi = require('../helpers/movieApi');
 class Watchlist {
-	// ADD MOVIES TO WATCHLIST, AUTH REQUIRED
-	static async addToWatchlist(user_id, movie_id) {
-		if (!user_id || !movie_id) throw new ExpressError('User or Movie not found', 400);
-		// Check if movie already exists
-		const duplicateCheck = await db.query(
-			`SELECT user_id, movie_id
-      FROM watchlist
-      WHERE user_id = $1 AND movie_id = $2`,
-			[user_id, movie_id]
-		);
-
-		if (duplicateCheck.rows[0]) {
-			const err = new ExpressError(`Movie ${movie_id} already exists in the watchlist`);
-			err.status = 409;
-			throw err;
-		}
-
-		// If no duplicates found, add current movie to watchlist
-		const result = await db.query(
-			`INSERT INTO watchlist (user_id, movie_id)
-			VALUES ($1, $2)
-			RETURNING *`,
-			[user_id, movie_id]
-		);
-		if (!result.rows[0]) throw new ExpressError('Unable to add to watchlist', 500);
-		return await Movie.getMovieById(movie_id);
-	}
-
-	// Get list of movies from watchlist
-	static async getFromWatchlist(user_id) {
-		if (!user_id) throw new ExpressError('User not found', 400);
-
-		const result = await db.query(
-			// `SELECT m.id, m.original_title, m.overview, m.poster_path, m.vote_average, m.release_date, m.runtime, m.backdrop_path
-			`SELECT m.*
-			FROM movies AS m
-			JOIN watchlist as w
-			ON m.id = w.movie_id
-			WHERE w.user_id = $1`,
-			[user_id]
-		);
-		if (!result) throw new ExpressError('No movies found', 400);
-		return result.rows;
-	}
-
-	// Remove movie from watchlist. Auth required.
-	static async removeFromWatchlist(user_id, movie_id) {
-		if (!user_id || !movie_id) throw new ExpressError('User or Movie not found', 400);
-		const result = await db.query(
-			`DELETE FROM watchlist
-			WHERE user_id = $1
-			AND movie_id = $2
-			RETURNING movie_id`,
-			[user_id, movie_id]
-		);
-		if (!result) throw new ExpressError('Watchlist is empty!');
-		return result.rows;
-	}
+  static async addToWatchlist(user_id, movie_id) {
+    let movie = await Movie.getMovieById(movie_id);
+    if (!movie) {
+      const film = await MovieApi.getById(movie_id);
+      movie = await Movie.addMovie(film.id, film.original_title || film.title, film.overview,
+        film.poster_path, film.vote_average, film.release_date, film.runtime, film.backdrop_path, film.tagline);
+    }
+    await db.query(
+      'INSERT INTO watchlist (user_id, movie_id) VALUES ($1, $2) ON CONFLICT (user_id, movie_id) DO NOTHING',
+      [user_id, movie_id]
+    );
+    return movie;
+  }
+  static async getFromWatchlist(user_id) {
+    const result = await db.query(
+      'SELECT m.* FROM movies m JOIN watchlist w ON m.id = w.movie_id WHERE w.user_id = $1 ORDER BY w.id DESC',
+      [user_id]
+    );
+    return result.rows;
+  }
+  static async removeFromWatchlist(user_id, movie_id) {
+    await db.query('DELETE FROM watchlist WHERE user_id = $1 AND movie_id = $2', [user_id, movie_id]);
+  }
 }
-
 module.exports = Watchlist;

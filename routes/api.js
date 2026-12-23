@@ -1,107 +1,20 @@
 const express = require('express');
-const router = express.Router({ mergeParams: true });
 const MovieApi = require('../helpers/movieApi');
+const router = express.Router();
 
-// GET POPULAR
-router.get('/popular', async (req, res, next) => {
-	try {
-		const result = await MovieApi.getPopular();
-		return res.json(result);
-	} catch (err) {
-		return next(err);
-	}
-});
+const json = fn => async (req, res, next) => {
+  try { res.json(await fn(req)); } catch (err) { next(err); }
+};
 
-// // GET TOPRATED
-router.get('/toprated', async (req, res, next) => {
-	try {
-		const result = await MovieApi.getTopRated();
-		return res.json(result);
-	} catch (err) {
-		return next(err);
-	}
-});
-
-// GET TRENDING
-router.get('/trending', async (req, res, next) => {
-	try {
-		const result = await MovieApi.getTrending();
-		return res.json(result);
-	} catch (err) {
-		return next(err);
-	}
-});
-
-// GET COMEDY
-router.get('/comedy', async (req, res, next) => {
-	try {
-		const result = await MovieApi.getComedy();
-		return res.json(result);
-	} catch (err) {
-		return next(err);
-	}
-});
-
-// GET ACTION
-router.get('/action', async (req, res, next) => {
-	try {
-		const result = await MovieApi.getAction();
-		return res.json(result);
-	} catch (err) {
-		return next(err);
-	}
-});
-
-// GET LATEST
-router.get('/latest', async (req, res, next) => {
-	try {
-		const result = await MovieApi.getLatest();
-		return res.json(result);
-	} catch (err) {
-		return next(err);
-	}
-});
-
-// GET SIMILAR MOVIES
-router.get('/similar/:id', async (req, res, next) => {
-	try {
-		console.log('REQUEST: ', req.params.id); //<---
-		const result = await MovieApi.getSimilar(req.params.id);
-		return res.json(result);
-	} catch (err) {
-		return next(err);
-	}
-});
-
-// GET BY ID
-router.get('/:id', async (req, res, next) => {
-	try {
-		const result = await MovieApi.getById(req.params.id);
-		return res.json(result);
-	} catch (err) {
-		return next(err);
-	}
-});
-
-// SEARCH MOVIE BY QUERY
-// NEED TO FIND SOLUTION FOR THIS
-router.get('/search/:query', async (req, res, next) => {
-	try {
-		console.log('THIS IS THE QUERY SEARCHED FOR: ', req.params.query);
-		const result = await MovieApi.search(req.params.query);
-		return res.json(result);
-	} catch (err) {
-		return next(err);
-	}
-});
-
-// GET MOVIE CREDITS BY MOVIE ID
-router.get('/credits/:id', async (req, res, next) => {
-	try {
-		const result = await MovieApi.getMovieCredits(req.params.id);
-		return res.json(result);
-	} catch (err) {
-		return next(err);
-	}
-});
+router.get('/popular', json(req => MovieApi.getPopular(req.query.page)));
+router.get('/search', json(req => MovieApi.search(req.query.query, req.query.page)));
+router.get('/search/:query', json(req => MovieApi.search(req.params.query, req.query.page)));
+router.get('/toprated', json(() => MovieApi.getTopRated()));
+router.get('/trending', json(() => MovieApi.getTrending()));
+router.get('/comedy', json(() => MovieApi.getComedy()));
+router.get('/action', json(() => MovieApi.getAction()));
+router.get('/latest', json(() => MovieApi.getLatest()));
+router.get('/similar/:id', json(req => MovieApi.getSimilar(req.params.id)));
+router.get('/credits/:id', json(req => MovieApi.getMovieCredits(req.params.id)));
+router.get('/:id', json(req => MovieApi.getById(req.params.id)));
 module.exports = router;

@@ -1,168 +1,68 @@
 const request = require('supertest');
 const app = require('../../app');
-
-const User = require('../../models/user');
-
-process.env.NODE_ENV === 'test';
 const db = require('../../db');
+const jwt = require('jsonwebtoken');
 
-// set up the test:
-let test_user;
-beforeEach(async () => {
-	// create a couple of users
-	test_user = {
-		username: 'test1',
-		password: 'password',
-		firstname: 'test_firstname',
-		lastname: 'test_lastname',
-		email: 'test1@demo.com'
-	};
-
-	await User.register(test_user);
+const account = (name = 'testuser') => ({
+  username: name, password: 'testpassword', firstname: 'Test', lastname: 'User', email: name + '@example.com'
 });
+async function signup(name) {
+  const res = await request(app).post('/users').send(account(name));
+  expect(res.status).toBe(201);
+  return res.body;
+}
+const auth = token => 'Bearer ' + token;
 
-afterEach(async () => {
-	await db.query('DELETE FROM users');
+afterEach(async () => { await db.query('DELETE FROM users'); });
+afterAll(async () => db.end());
+
+test('registration hashes password, logs in, and issues an expiring token', async () => {
+  const user = await signup();
+  expect(jwt.decode(user.token).exp).toBeGreaterThan(Date.now() / 1000);
+  const record = (await db.query('SELECT password FROM users WHERE id=$1', [user.id])).rows[0];
+  expect(record.password).not.toBe(account().password);
+  const res = await request(app).post('/login').send({username: account().username, password: account().password});
+  expect(res.status).toBe(200);
+  expect(res.body.id).toBe(user.id);
+  expect(res.body.password).toBeUndefined();
 });
-
-afterAll(async () => {
-	await db.end();
+test('invalid registration and credentials fail', async () => {
+  expect((await request(app).post('/users').send({...account(), password:'123'})).status).toBe(400);
+  await signup();
+  expect((await request(app).post('/login').send({username:account().username,password:'wrong'})).status).toBe(401);
+  expect((await request(app).post('/login').send({id:1,password:'testpassword'})).status).toBe(401);
 });
-
-describe('Signup a user', () => {
-	test('sign up a user, success', async () => {
-		const test_user2 = {
-			username: 'test2',
-			password: 'password',
-			firstname: 'test_firstname',
-			lastname: 'test_lastname',
-			email: 'test2@demo.com'
-		};
-
-		const result = await request(app).post('/users/').send(test_user2);
-		expect(result.statusCode).toEqual(201);
-		expect(result.body).toEqual(expect.anything());
-	});
+test('duplicate accounts do not register twice', async () => {
+  await signup();
+  expect((await request(app).post('/users').send(account())).status).toBe(409);
 });
-
-describe('/login', () => {
-	test('log in a user, success', async () => {
-		const result = await request(app).post('/login').send({
-			username: test_user.username,
-			password: test_user.password
-		});
-		expect(result.statusCode).toEqual(200);
-		expect(result.body).toEqual(expect.anything());
-	});
-
-	test('log in a user, schema fail, not authenticated', async () => {
-		const result = await request(app).post('/login').send({
-			username: 'username'
-		});
-		expect(result.statusCode).toEqual(401);
-	});
+test('profile is private; login token in query string is rejected', async () => {
+  const a = await signup('personA');
+  const b = await signup('personB');
+  const response = await request(app).get('/users/' + a.id).set('Authorization', auth(a.token));
+  expect(response.status).toBe(200);
+  expect(response.body.user.password).toBeUndefined();
+  expect((await request(app).get('/users/' + a.id).set('Authorization', auth(b.token))).status).toBe(401);
+  expect((await request(app).get('/users/' + a.id).query({_token:a.token})).status).toBe(401);
+  expect((await request(app).get('/users').set('Authorization', auth(a.token))).status).toBe(404);
 });
-
-describe('GET/users', () => {
-	test('get users, success', async () => {
-		const res = await request(app).post('/login').send({
-			username: test_user.username,
-			password: test_user.password
-		});
-
-		const result = await request(app).get('/users').send({ _token: res.body.token });
-		expect(result.statusCode).toEqual(200);
-	});
-	test('get users, unauthorized', async () => {
-		const result = await request(app).get('/users').send({});
-		expect(result.statusCode).toEqual(401);
-		expect(result.body).toHaveProperty('error', {
-			message: 'You must authenticate first.',
-			status: 401
-		});
-	});
+test('profile update needs own token and correct password; password cannot be altered here', async () => {
+  const a = await signup('personA');
+  const b = await signup('personB');
+  const data = {firstname:'Updated',password:'testpassword'};
+  expect((await request(app).patch('/users/' + a.id).send(data)).status).toBe(401);
+  expect((await request(app).patch('/users/' + a.id).set('Authorization',auth(b.token)).send(data)).status).toBe(401);
+  expect((await request(app).patch('/users/' + a.id).set('Authorization',auth(a.token)).send({...data,password:'incorrect'})).status).toBe(401);
+  const ok = await request(app).patch('/users/' + a.id).set('Authorization',auth(a.token)).send(data);
+  expect(ok.status).toBe(200);
+  expect(ok.body.user.firstname).toBe('Updated');
+  const empty = await request(app).patch('/users/' + a.id).set('Authorization',auth(a.token)).send({password:'testpassword'});
+  expect(empty.status).toBe(400);
 });
-
-describe('GET/users/:id', () => {
-	test('get one user, success', async () => {
-		const res = await request(app).post('/login').send({
-			username: test_user.username,
-			password: test_user.password
-		});
-
-		const result = await request(app).get(`/users/${res.body.id}`).send({ _token: res.body.token });
-		expect(result.statusCode).toEqual(200);
-	});
-	test('get user, unauthorized', async () => {
-		const res = await request(app).post('/login').send({
-			username: test_user.username,
-			password: test_user.password
-		});
-
-		const result = await request(app).get(`/users/${res.body.id}`).send({});
-		expect(result.statusCode).toEqual(401);
-		expect(result.body).toHaveProperty('error', {
-			message: 'Unauthorized, invalid token!',
-			status: 401
-		});
-	});
-});
-
-describe('PATCH/users/:id', () => {
-	test("edit a user's username, success", async () => {
-		const res = await request(app).post('/login').send({
-			username: test_user.username,
-			password: test_user.password
-		});
-		const result = await request(app).patch(`/users/${res.body.id}`).send({
-			firstname: 'newTestFirstname',
-			password: test_user.password,
-			_token: res.body.token
-		});
-
-		expect(result.statusCode).toEqual(200);
-		expect(result.body.user.firstname).toEqual('newTestFirstname');
-	});
-
-	test("edit a user's , schema fail", async () => {
-		const res = await request(app).post('/login').send({
-			username: test_user.username,
-			password: test_user.password
-		});
-
-		const result = await request(app).patch(`/users/${res.body.id}`).send({
-			firstname: 'fakeFirstname',
-			_token: res.body.token,
-			password: 'wrong_password'
-		});
-		expect(result.statusCode).toEqual(401);
-	});
-});
-
-describe('/DELETE/user/:id', () => {
-	test('delete a user, success', async () => {
-		const res = await request(app).post('/login').send({
-			username: test_user.username,
-			password: test_user.password
-		});
-
-		const result = await request(app)
-			.delete(`/users/${res.body.id}`)
-			.send({ _token: res.body.token });
-
-		expect(result.statusCode).toEqual(200);
-		expect(result.body).toHaveProperty('message', `User: ${res.body.id} has been deleted`);
-	});
-	test('delete a user, fail', async () => {
-		const fake_token = '.1234abcde';
-		const result = await request(app).delete(`/users/fake_user_id`).send({
-			_token: fake_token
-		});
-
-		expect(result.statusCode).toEqual(401);
-		expect(result.body).toHaveProperty('error', {
-			message: 'Unauthorized, invalid token!',
-			status: 401
-		});
-	});
+test('account deletion is restricted to its owner', async () => {
+  const a = await signup('personA');
+  const b = await signup('personB');
+  expect((await request(app).delete('/users/' + a.id).set('Authorization',auth(b.token))).status).toBe(401);
+  expect((await request(app).delete('/users/' + a.id).set('Authorization',auth(a.token))).status).toBe(200);
+  expect((await request(app).get('/users/' + a.id).set('Authorization',auth(a.token))).status).toBe(404);
 });

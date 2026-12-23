@@ -1,61 +1,88 @@
 {
-	"$schema": "http://json-schema.org/draft-07/schema",
-	"$id": "http://example.com/example.json",
-	"type": "object",
-	"title": "The root schema",
-	"description": "The root schema comprises the entire JSON document.",
-	"default": {},
-	"examples": [
-		{
-			"username": "john",
-			"password": "password",
-			"firstname": "John",
-			"lastname": "Conner",
-			"email": "john@conner.com"
-		}
-	],
-	"required": ["username", "password", "firstname", "lastname", "email"],
-	"properties": {
-		"username": {
-			"$id": "#/properties/username",
-			"type": "string",
-			"title": "The username schema",
-			"description": "An explanation about the purpose of this instance.",
-			"default": "",
-			"examples": ["john"]
-		},
-		"password": {
-			"$id": "#/properties/password",
-			"type": "string",
-			"title": "The password schema",
-			"description": "An explanation about the purpose of this instance.",
-			"default": "",
-			"examples": ["john"]
-		},
-		"firstname": {
-			"$id": "#/properties/firstname",
-			"type": "string",
-			"title": "The firstname schema",
-			"description": "An explanation about the purpose of this instance.",
-			"default": "",
-			"examples": ["John"]
-		},
-		"lastname": {
-			"$id": "#/properties/lastname",
-			"type": "string",
-			"title": "The lastname schema",
-			"description": "An explanation about the purpose of this instance.",
-			"default": "",
-			"examples": ["Conner"]
-		},
-		"email": {
-			"$id": "#/properties/email",
-			"type": "string",
-			"title": "The email schema",
-			"description": "An explanation about the purpose of this instance.",
-			"default": "",
-			"examples": ["john@conner.com"]
-		}
-	},
-	"additionalProperties": true
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "$id": "http://example.com/example.json",
+  "type": "object",
+  "title": "The root schema",
+  "description": "The root schema comprises the entire JSON document.",
+  "default": {},
+  "examples": [
+    {
+      "username": "john",
+      "password": "password",
+      "firstname": "John",
+      "lastname": "Conner",
+      "email": "john@conner.com"
+    }
+  ],
+  "required": [
+    "username",
+    "password",
+    "firstname",
+    "lastname",
+    "email"
+  ],
+  "properties": {
+    "username": {
+      "$id": "#/properties/username",
+      "type": "string",
+      "title": "The username schema",
+      "description": "An explanation about the purpose of this instance.",
+      "default": "",
+      "examples": [
+        "john"
+      ],
+      "minLength": 2,
+      "maxLength": 55
+    },
+    "password": {
+      "$id": "#/properties/password",
+      "type": "string",
+      "title": "The password schema",
+      "description": "An explanation about the purpose of this instance.",
+      "default": "",
+      "examples": [
+        "john"
+      ],
+      "minLength": 8,
+      "maxLength": 72
+    },
+    "firstname": {
+      "$id": "#/properties/firstname",
+      "type": "string",
+      "title": "The firstname schema",
+      "description": "An explanation about the purpose of this instance.",
+      "default": "",
+      "examples": [
+        "John"
+      ],
+      "minLength": 1,
+      "maxLength": 55
+    },
+    "lastname": {
+      "$id": "#/properties/lastname",
+      "type": "string",
+      "title": "The lastname schema",
+      "description": "An explanation about the purpose of this instance.",
+      "default": "",
+      "examples": [
+        "Conner"
+      ],
+      "minLength": 1,
+      "maxLength": 55
+    },
+    "email": {
+      "$id": "#/properties/email",
+      "type": "string",
+      "title": "The email schema",
+      "description": "An explanation about the purpose of this instance.",
+      "default": "",
+      "examples": [
+        "john@conner.com"
+      ],
+      "minLength": 1,
+      "maxLength": 254,
+      "format": "email"
+    }
+  },
+  "additionalProperties": false
 }

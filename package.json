@@ -4,24 +4,41 @@
   "description": "",
   "main": "app.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node server.js"
+    "test": "jest --runInBand",
+    "start": "node server.js",
+    "db:init": "node scripts/init-db.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "axios": "^0.21.0",
-    "bcrypt": "^5.0.0",
+    "axios": "^1.13.0",
+    "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
-    "dotenv": "^8.2.0",
-    "express": "^4.17.1",
+    "dotenv": "^16.6.0",
+    "express": "^4.21.2",
     "jsonschema": "^1.4.0",
-    "jsonwebtoken": "^8.5.1",
+    "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
-    "pg": "^8.4.2"
+    "pg": "^8.16.0",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0"
   },
   "devDependencies": {
-    "supertest": "^6.0.0"
+    "supertest": "^7.1.0",
+    "jest": "^29.7.0",
+    "pg-mem": "^3.0.5"
+  },
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "setupFiles": [
+      "<rootDir>/test/setup-db.js"
+    ],
+    "testMatch": [
+      "**/__tests__/**/*.test.js"
+    ]
   }
 }

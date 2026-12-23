@@ -1,67 +1,56 @@
-# The Watchlist
+# The Watchlist — backend
 
-**App Deployed at**
-[theWatchlist]()
+Express + PostgreSQL API for [The Watchlist](https://thewatchlist.netlify.app).
+The original Heroku endpoint is retired. This version is configured for Render and Neon.
+The frontend repository is [theWatchlist-Frontend](https://github.com/mahdimq/theWatchlist-Frontend).
 
-## Description
+## Deploy the repair branch (free tier)
 
-This app is designed to allow users to save movies to a watchlist. It could be a new movie, an older movie or any movie the user would like to watch in the future. Save a movie list to your watchlist. It makes it easier to choose a movie for those “movie nights”. The app also allows users to view trailers (if available) for those movies they would like to add to their watchlist.
+1. Create a **new** PostgreSQL project in [Neon](https://neon.com). In the Connect panel copy the database connection string (with SSL enabled). Use a dedicated database for this project. There is no need to recover old demo records.
+2. Create a new TMDB API key in your TMDB account. The old hardcoded key is visible in repository history, so revoke/rotate it. Never paste the new key into GitHub or the frontend.
+3. On [Render](https://render.com), create a **Web Service** connected to this repository. Select the `fix/render-neon-restoration` branch when testing the repair branch, then `main` only after both repositories have been merged. Choose the free plan, Node runtime, build command `npm ci` and start command `npm run db:init && npm start`. The `render.yaml` blueprint also describes this configuration.
+4. In the Render service environment settings:
+   - `NODE_ENV=production`
+   - `NODE_VERSION=24.15.0`
+   - `DATABASE_URL`: Neon connection string, kept secret
+   - `SECRET_KEY`: a new random secret of at least 32 characters (the blueprint can generate one)
+   - `TMDB_API_KEY`: new TMDB key, kept secret
+   - `CORS_ORIGINS=https://thewatchlist.netlify.app` (comma-separated; include any actual preview URL or localhost when needed)
+5. Set the health-check endpoint to `/health`; after deploy, check `/ready` and `/api/popular` on the new Render URL.
+6. Set the frontend's Netlify build environment variable `VITE_API_BASE_URL` to the Render URL; redeploy the frontend repair branch before switching production. Only the public URL belongs in Netlify.
 
-The app loads with the most popular movies (according to the TMDB API) with 20 results per page. Users can choose from the 'most popular' movies or search for a particular movie by using the search input. To load more results, click on the load more button. More details on the movie can be found by clicking on the movie image. The movie information page shows the title, a short decription, the director/s, release date and runtime. The users can then add the movie to the watchlist from there, as well as be able to view the trailer.
+The start command runs the **idempotent** schema initializer against the configured database, then starts the API. It does not drop databases, tables or records. If an old database already contains duplicate watchlist rows, initialization may reject the unique index until those duplicates are resolved separately.
 
-To save a movie to the watchlist, the user needs to register/login. Once the user is authenticated, The user will be able to save any movie title to the database. Users can access their watchlist list by clicking on the watchlist link on the header.
+Render's free instance may cold-start after inactivity; first requests can take about a minute. Neon has independent free-tier storage/compute limits. These providers' plans can change. Do not configure a paid plan unless you want one.
 
-### Features
+## Local development
 
-- Search for movies anonymously (searches can be made without signing up).
-- Get movie information anonymously.
-- Watch trailers anonymously (no login required).
-- Add movies to a watchlist. (User must sign up for this feature).
-- Create secure user accounts using the B-crypt hash.
-- Users can add and remove movies from their watchlist.
+Node 24.15+; copy `.env.example` to `.env` and supply real local values (never commit them), then:
 
-### Data
+```sh
+npm ci
+npm run db:init
+npm start
+```
 
-The Watchlist app uses multiple endpoints from the TMDB api.
+Generate a random secret locally if needed: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 
-### Schema Design
+## Test
 
-![Schema Design](/WatchlistSchema.png)
+```sh
+npm ci
+npm test
+```
 
-### Technology Used
+Tests run against an isolated, in-memory PostgreSQL-compatible database and stub external TMDB calls. They never connect to a production database. A deployed Neon connection and real TMDB key should still be smoke-tested against the new service before production.
 
-**Front End**
+## API overview
 
-- ReactJS
-- Redux
-- React Router
-- Formik
-- Yup
-- React Youtube
-- Movie-Trailer
-- React Styled Components
-- React Material UI
-- React FontAwesome
-- Axios
+- Public: `GET /health`, `GET /ready`, `GET /api/popular?page=1`, `GET /api/search?query=...&page=1`, `GET /api/:movie_id` (including credits and videos).
+- Authentication: `POST /login`, `POST /users`.
+- Self-service: `GET/PATCH/DELETE /users/:user_id`.
+- Watchlist: `GET /watchlist/:user_id`, `POST /watchlist/:user_id/add` with `{ "id": 123 }`, `DELETE /watchlist/:user_id/:movie_id`.
 
-**Backend**
+Authenticated endpoints use `Authorization: Bearer <token>`. JWTs expire after 7 days. The server verifies the token and user ID, does not accept tokens in URLs, and obtains catalogue metadata from TMDB. Global account enumeration and shared catalogue mutation are disabled.
 
-- NodeJS
-- PostgreSQL
-- ExpressJS
-- node-postgres
-- BCrypt
-- Axios
-
-**Deployment**
-
-- Deployed Frontend on Netlify
-- Deployed Backend on Heroku Server
-
-### Improve or Contribute
-
-Feel free to improve or contribute on this. Pull requests are always welcome!
-
-### Author
-
-- [Muhammad Qadir](https://github.com/mahdimq)
+This product uses the TMDB API but is not endorsed or certified by TMDB.

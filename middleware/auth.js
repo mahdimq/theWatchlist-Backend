@@ -2,81 +2,36 @@ const jwt = require('jsonwebtoken');
 const { SECRET } = require('../config');
 const ExpressError = require('../helpers/expressError');
 
-/** Middleware to use when they must provide a valid token.
- *
- * Add username onto req as a convenience for view functions.
- *
- * If not, raises Unauthorized.
- *
- */
+function readToken(req) {
+  const header = req.get('Authorization');
+  if (header) {
+    const match = /^Bearer ([^\s]+)$/i.exec(header);
+    if (!match) throw new Error('Invalid authorization header');
+    return match[1];
+  }
+  // Older clients sent the token in the body. Never accept it in the URL.
+  return req.body && req.body._token;
+}
 
-// ENSURE AUTHENTICATED BY VERIFYING TOKEN
-const isAuthenticated = (req, res, next) => {
-	try {
-		const tokenStr = req.body._token || req.query._token;
-		const payload = jwt.verify(tokenStr, SECRET);
-		if (!payload) return new ExpressError('Invalid Token', 401);
-		req.id = payload.id;
-		req.username = payload.username;
-		req.email = payload.email;
-		return next();
-	} catch (err) {
-		return next(new ExpressError('You must authenticate first.', 401));
-	}
-};
+function isAuthenticated(req, res, next) {
+  try {
+    const payload = jwt.verify(readToken(req), SECRET, { algorithms: ['HS256'] });
+    if (!Number.isInteger(payload.id) || payload.id <= 0) throw new Error('Invalid subject');
+    req.id = payload.id;
+    req.username = payload.username;
+    return next();
+  } catch {
+    return next(new ExpressError('You must authenticate first.', 401));
+  }
+}
 
-/** Middleware to use when they must provide a valid token & be user matching
- *  username provided as route param.
- *
- * Add username onto req as a convenience for view functions.
- *
- * If not, raises Unauthorized.
- *
- */
-
-//  ENSURE CORRECT USER BY LOGGING IN
-const ensureLoggedIn = (req, res, next) => {
-	try {
-		const tokenStr = req.body._token || req.query._token;
-		const payload = jwt.verify(tokenStr, SECRET);
-		if (!payload) return new ExpressError('Invalid Token', 401);
-		req.id = payload.id;
-		req.username = payload.username;
-		req.email = payload.email;
-
-		if (payload.id === +req.params.user_id) {
-			return next();
-		}
-		// throw an error, so we catch it in our catch, below
-		throw new Error();
-	} catch (err) {
-		const unauthorized = new ExpressError('Unauthorized, Please login first!', 401);
-		return next(unauthorized);
-	}
-};
-
-/** Middleware to use when they must provide a valid token that is an admin token.
- *
- * Add username onto req as a convenience for view functions.
- *
- * If not, raises Unauthorized.
- *
- */
-// const ensureIsAdmin = (req, res, next) => {
-// 	try {
-// 		const tokenStr = req.body._token || req.query._token;
-// 		const payload = jwt.verify(tokenStr, SECRET);
-// 		req.id = payload.id;
-// 		req.username = payload.username;
-// 		req.email = payload.email;
-
-// 		if (payload.is_admin || payload.id === req.params.id) {
-// 			return next();
-// 		}
-// 		throw new ExpressError('You are not an admin');
-// 	} catch (err) {
-// 		return next(new ExpressError('Must be an admin to access this!', 401));
-// 	}
-// };
+function ensureLoggedIn(req, res, next) {
+  return isAuthenticated(req, res, err => {
+    if (err || req.id !== Number(req.params.user_id)) {
+      return next(new ExpressError('Unauthorized, Please login first!', 401));
+    }
+    return next();
+  });
+}
 
 module.exports = { isAuthenticated, ensureLoggedIn };

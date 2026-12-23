@@ -1,163 +1,26 @@
-####################################################################
-#**************************** USER ROUTES **************************
-####################################################################
+@base = http://localhost:3001
 
-### GET ALL USERS
-GET http://localhost:3001/users
+### Health
+GET {{base}}/health
+
+### Browse movies
+GET {{base}}/api/popular?page=1
+
+### Search
+GET {{base}}/api/search?query=Interstellar&page=1
+
+### Movie detail (with credits and videos)
+GET {{base}}/api/157336
+
+### Sign in using your local test account
+POST {{base}}/login
 Content-Type: application/json
 
 {
-  "_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwidXNlcm5hbWUiOiJqb2huIiwiZW1haWwiOiJqb2huQGNvbm5lci5jb20iLCJpYXQiOjE2MDc3Nzk0NjEsImV4cCI6MTYwNzgyMjY2MX0.4ijE_vV7S_vFKks-ipkV77dC-wADFawy9ubX98ThkC0"
+  "username": "your-test-user",
+  "password": "your-test-password"
 }
 
-### POST ROUTE ADD NEW USER
-POST http://localhost:3001/users
-Content-Type: application/json
-
-{
-  "username": "john",
-  "password": "john",
-  "firstname": "John",
-  "lastname": "Conner",
-  "email": "john@conner.com"
-}
-
-### LOGIN ROUTE
-POST http://localhost:3001/login
-Content-Type: application/json
-
-{
-  "username": "john",
-  "password": "john"
-}
-
-### UPDATE USER
-PATCH http://localhost:3001/users/6
-Content-Type: application/json
-
-{
-  "password": "john",
-  "firstname": "JOHN",
-  "lastname": "CONNER",
-  "email": "john@conner.com",
-  "_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6NiwidXNlcm5hbWUiOiJqb2huIiwiZW1haWwiOiJqb2huQGNvbm5lci5jb20iLCJpYXQiOjE2MDUyMTQzMzYsImV4cCI6MTYwNTI1NzUzNn0.OJrD4b0ZqqT_sOXyUWn55k72kjVuLVsOHlu--vWakNo"
-}
-
-### GET ONE USER
-GET http://localhost:3001/users/31
-Content-Type: application/json
-
-{
-  "_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MzEsInVzZXJuYW1lIjoidGVzdCIsImVtYWlsIjoidGVzdEB0ZXN0LmNvbSIsImlhdCI6MTYwNjM4MTEzNywiZXhwIjoxNjA2NDI0MzM3fQ.piYkf_1q3tLG6AIwmZV20BvcxeDyk8HaZ9EKZ8gXr5s"
-}
-
-### DELETE SINGLE USER
-DELETE http://localhost:3001/users/5
-Content-Type: application/json
-
-{
-  "_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6NSwidXNlcm5hbWUiOiJ0ZXN0IiwiZW1haWwiOiJ0ZXN0QHRlc3QuY29tIiwiaWF0IjoxNjA2OTM5MjUxLCJleHAiOjE2MDY5ODI0NTF9.8zqVM1uJDLFKKMwRVZ7iPUgstZuTZo3j_MYOlk2tJXs"
-}
-
-####################################################################
-#*************************** MOVIES ROUTES *************************
-####################################################################
-
-### ADD MOVIE TO DB
-POST http://localhost:3001/movies/add
-Content-Type: application/json
-
-{
-  "id": 531219,
-  "original_title": "Roald Dahl's The Witches",
-  "overview": "In late 1967, a young orphaned boy goes to live with his loving grandma in the rural Alabama town of Demopolis. As the boy and his grandmother encounter some deceptively glamorous but thoroughly diabolical witches, she wisely whisks him away to a seaside resort. Regrettably, they arrive at precisely the same time that the world's Grand High Witch has gathered.",
-  "poster_path": "/betExZlgK0l7CZ9CsCBVcwO1OjL.jpg",
-  "vote_average": 7,
-  "runtime": 138,
-  "release_date": "15-07-2020",
-  "backdrop_path": "/gEjNlhZhyHeto6Fy5wWy5Uk3A9D.jpg",
-  "genres": [{"id": 28, "name": "Action"}, {"id": 53, "name": "Thriller"}],
-  "tagline": "Take on a madman. Save the world.",
-  "_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwidXNlcm5hbWUiOiJqb2huIiwiZW1haWwiOiJqb2huQHRlc3QuY29tIiwiaWF0IjoxNjA2ODUxNzg1LCJleHAiOjE2MDY4OTQ5ODV9.7s6UyHNCIvJOJ5cwh5zcUs8ZRGKVI5_5fQL-p34UEds"
-}
-### GET MOVIE BY ID FROM DATABASE
-GET http://localhost:3001/movies/531219
-Content-Type: application/json
-
-{
-  "_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwidXNlcm5hbWUiOiJiYW5hbmEiLCJlbWFpbCI6Im1vbmtleUBiYW5hbmEuY29tIiwiaWF0IjoxNjA2NTYzMzk1LCJleHAiOjE2MDY2MDY1OTV9.Hz_YmZ1QiWnH_Ss1I1bOImz6l2qFBZxxOwMRQ4gCgio"
-}
-
-### GET ALL MOVIES FROM DATABASE
-GET http://localhost:3001/movies/
-Content-Type: application/json
-
-{
-  "_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwidXNlcm5hbWUiOiJiYW5hbmEiLCJlbWFpbCI6Im1vbmtleUBiYW5hbmEuY29tIiwiaWF0IjoxNjA2NTUxNjYzLCJleHAiOjE2MDY1OTQ4NjN9.GDcEquM-RLZYBRWhBhxmWu17_QZ8LQZ3n0dlZHYbVuw"
-}
-
-### REMOVE MOVIE BY ID FROM DATABASE
-DELETE http://localhost:3001/movies/531219
-Content-Type: application/json
-
-{
-  "_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwidXNlcm5hbWUiOiJqb2huIiwiZW1haWwiOiJqb2huQGRlbW8uY29tIiwiaWF0IjoxNjA2ODQ5NjAzLCJleHAiOjE2MDY4OTI4MDN9.jlz1CrwxypFMMZf1-X4z1ldl5w6s-VC4iX8dBFfkMGQ"
-}
-
-####################################################################
-#************************* WATCHLIST ROUTES ************************
-####################################################################
-
-### ADD MOVIE TO WATCHLIST (TOKEN REQUIRED)
-POST http://localhost:3001/watchlist/1/add
-Content-Type: application/json
-
-{
-  "movie_id": 290859,
-  "_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwidXNlcm5hbWUiOiJiYW5hbmEiLCJlbWFpbCI6Im1vbmtleUBiYW5hbmEuY29tIiwiaWF0IjoxNjA2NTUxNjYzLCJleHAiOjE2MDY1OTQ4NjN9.GDcEquM-RLZYBRWhBhxmWu17_QZ8LQZ3n0dlZHYbVuw"
-}
-
-### GET MOVIE FROM WATCHLIST (TOKEN REQUIRED)
-GET http://localhost:3001/watchlist/1
-Content-Type: application/json
-
-{
-  "_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwidXNlcm5hbWUiOiJiYW5hbmEiLCJlbWFpbCI6Im1vbmtleUBiYW5hbmEuY29tIiwiaWF0IjoxNjA2NTUxNjYzLCJleHAiOjE2MDY1OTQ4NjN9.GDcEquM-RLZYBRWhBhxmWu17_QZ8LQZ3n0dlZHYbVuw"
-}
-
-
-### REMOVE MOVIE FROM WATCHLIST (TOKEN REQUIRED)
-DELETE http://localhost:3001/watchlist/6/531219
-Content-Type: application/json
-
-{
-  "_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6NiwidXNlcm5hbWUiOiJqb2huIiwiZW1haWwiOiJqb2huQGNvbm5lci5jb20iLCJpYXQiOjE2MDUyMTY5MDEsImV4cCI6MTYwNTI2MDEwMX0.bqSU4rN5JAeAYzI8QigiUQIHMix00cUNj4c5BxMPR0E"
-}
-
-####################################################################
-#************************* MOVIE API ROUTES ************************
-####################################################################
-
-### GET POPULAR MOVIES
-GET http://localhost:3001/api/popular
-Content-Type: application/json
-
-### GET TOP RATED MOVIES
-GET http://localhost:3001/api/toprated
-Content-Type: application/json
-
-### GET MOVIES BY CATEGORY (comedy, action)
-GET http://localhost:3001/api/comedy
-Content-Type: application/json
-
-### GET MOVIES BY ID
-GET http://localhost:3001/api/531219
-Content-Type: application/json
-
-### GET MOVIE CREDIT BY ID
-GET http://localhost:3001/api/credits/531219
-Content-Type: application/json
-
-### SEARCH FOR A MOVIE
-GET http://localhost:3001/api/search/lion+kind
-Content-Type: application/json
+### Use the returned ID and token only in your local environment
+# GET {{base}}/watchlist/USER_ID
+# Authorization: Bearer YOUR_TOKEN

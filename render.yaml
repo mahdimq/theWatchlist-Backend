@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: thewatchlist-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm run db:init && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 24.15.0
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: TMDB_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        value: https://thewatchlist.netlify.app

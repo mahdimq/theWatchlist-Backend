@@ -14,16 +14,17 @@ class User {
 		const result = await db.query(
 			`SELECT id, username, firstname, lastname, email, password
       FROM users
-      WHERE username = $1 OR id = $2`,
-			[data.username, data.id]
+      WHERE ${data.id !== undefined ? "id" : "username"} = $1`,
+			[data.id !== undefined ? data.id : data.username]
 		);
 
 		const user = result.rows[0];
 
-		if (user) {
+		if (user && typeof data.password === 'string') {
 			// compare hashed password to a new hash from password
 			const isValid = await bcrypt.compare(data.password, user.password);
 			if (isValid) {
+				delete user.password;
 				return user;
 			}
 		}

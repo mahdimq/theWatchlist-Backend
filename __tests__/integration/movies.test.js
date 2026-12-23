@@ -1,149 +1,44 @@
-process.env.NODE_ENV = 'test';
-
 const request = require('supertest');
 const app = require('../../app');
 const db = require('../../db');
-const jwt = require('jsonwebtoken');
-const bcrypt = require('bcrypt');
-const DATA = {};
+const Movie = require('../../models/movie');
+const MovieApi = require('../../helpers/movieApi');
 
-beforeEach(async function () {
-	try {
-		// Create a test user with token
-		const hashedPW = await bcrypt.hash('testpassword', 1);
-		await db.query(
-			`INSERT INTO users (username, password, firstname, lastname, email)
-        VALUES ('testUser', $1, 'testFirstname', 'testLastname', 'test@demo.com')`,
-			[hashedPW]
-		);
+afterEach(async () => { jest.restoreAllMocks(); await db.query('DELETE FROM movies'); });
+afterAll(async () => db.end());
 
-		const res = await request(app)
-			.post('/login')
-			.send({ username: 'testUser', password: 'testpassword' });
-
-		DATA.token = res.body.token;
-		DATA.username = jwt.decode(DATA.token).username;
-		DATA.id = jwt.decode(DATA.token).id;
-
-		// Insert a test movie into "movies"
-		const result = await db.query(
-			`INSERT INTO movies (id, original_title, overview, poster_path, vote_average, release_date, runtime, backdrop_path, tagline)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-      RETURNING id, original_title, overview`,
-			[
-				111,
-				'Test Movie One',
-				'Lorem ipsum',
-				'/betExZlgK0l7CZ9CsCBVcwO1OjL.jpg',
-				5,
-				'15-07-2020',
-				60,
-				'/gEjNlhZhyHeto6Fy5wWy5Uk3A9D.jpg',
-				'Test Tagline'
-			]
-		);
-
-		DATA.movies = result.rows[0];
-	} catch (err) {
-		console.error(err);
-	}
+test('popular movies paginate and return result', async () => {
+  const mock = jest.spyOn(MovieApi, 'getPopular').mockResolvedValue({ results:[{id:111,title:'Test'}],page:2,total_pages:4 });
+  const result = await request(app).get('/api/popular').query({page:2});
+  expect(result.status).toBe(200);
+  expect(mock).toHaveBeenCalledWith('2');
+  expect(result.body.page).toBe(2);
 });
-
-afterEach(async () => {
-	await db.query('DELETE FROM users');
-	await db.query('DELETE FROM movies');
+test('search forwards a title with reserved characters and page correctly', async () => {
+  const mock = jest.spyOn(MovieApi, 'search').mockResolvedValue({results:[]});
+  expect((await request(app).get('/api/search').query({query:'A & B / 100%',page:3})).status).toBe(200);
+  expect(mock).toHaveBeenCalledWith('A & B / 100%', '3');
 });
-
-afterAll(async () => {
-	await db.end();
+test('movie detail includes credits/videos and upstream errors have meaningful status', async () => {
+  jest.spyOn(MovieApi,'getById').mockResolvedValueOnce({id:111,credits:{cast:[]},videos:{results:[]}}).mockRejectedValueOnce(Object.assign(new Error('Movie service is unavailable'), {status:502}));
+  expect((await request(app).get('/api/111')).body.credits.cast).toEqual([]);
+  const error = await request(app).get('/api/111');
+  expect(error.status).toBe(502);
+  expect(error.body.error.message).toMatch(/unavailable/);
 });
-
-describe('Add a movie to the DB', () => {
-	test('Add a movie to the DB, success', async () => {
-		const result = await request(app).post('/movies/add').send({
-			id: 789,
-			original_title: 'Test Movie Two',
-			overview: 'Lorem ipsum',
-			poster_path: '/betExZlgK0l7CZ9CsCBVcwO1OjL.jpg',
-			vote_average: 5,
-			release_date: '15-07-2020',
-			runtime: 100,
-			backdrop_path: '/gEjNlhZhyHeto6Fy5wWy5Uk3A9D.jpg',
-			tagline: 'Test Tagline.',
-			_token: DATA.token
-		});
-		expect(result.statusCode).toEqual(200);
-		expect(result.body).toHaveProperty('message', 'Movie successfully added to DB');
-		expect(result.body).toEqual(expect.anything());
-	});
-
-	test('Add a movie to the DB, failed', async () => {
-		const result = await request(app).post('/movies/add').send({
-			id: 789,
-			original_title: 'Test Movie Two',
-			overview: 'Lorem ipsum',
-			poster_path: '/betExZlgK0l7CZ9CsCBVcwO1OjL.jpg',
-			vote_average: 5,
-			release_date: '15-07-2020',
-			runtime: 100,
-			backdrop_path: '/gEjNlhZhyHeto6Fy5wWy5Uk3A9D.jpg',
-			tagline: 'Test Tagline.',
-			_token: 'fake_token'
-		});
-		expect(result.statusCode).toEqual(401);
-	});
+test('invalid page and movie ID are rejected without an upstream call', async () => {
+  expect((await request(app).get('/api/popular').query({page:501})).status).toBe(400);
+  expect((await request(app).get('/api/not-a-number')).status).toBe(400);
 });
-
-describe('Get a movie from the DB', () => {
-	test('Get a movie from the DB, success', async () => {
-		const result = await request(app).get(`/movies/${DATA.movies.id}`);
-
-		expect(result.statusCode).toEqual(200);
-		expect(result.body).toEqual(expect.anything());
-	});
+test('saved catalogue is readable, but global mutations and enumeration are disabled', async () => {
+  await Movie.addMovie(111,'Test movie');
+  expect((await request(app).get('/movies/111')).body.movie.original_title).toBe('Test movie');
+  expect((await request(app).get('/movies/222')).body.movie).toBeNull();
+  expect((await request(app).post('/movies/add').send({id:111})).status).toBe(405);
+  expect((await request(app).delete('/movies/111')).status).toBe(405);
+  expect((await request(app).get('/movies')).status).toBe(404);
 });
-
-describe('Get all movies from the DB', () => {
-	test('Get all movie from the DB, success', async () => {
-		const result = await request(app).get(`/movies/`).send({ _token: DATA.token });
-
-		expect(result.statusCode).toEqual(200);
-		expect(result.body).toEqual(expect.anything());
-	});
-
-	test('Get all movie from the DB, failed, wrong token', async () => {
-		const result = await request(app).get(`/movies/`).send({ _token: 'fake_token' });
-
-		expect(result.statusCode).toEqual(401);
-		expect(result.body).toHaveProperty('error', {
-			message: 'You must authenticate first.',
-			status: 401
-		});
-	});
-});
-
-describe('Delete a movie from the DB', () => {
-	test('Delete a movie from the DB, success', async () => {
-		const result = await request(app)
-			.delete(`/movies/${DATA.movies.id}`)
-			.send({ _token: DATA.token });
-
-		expect(result.statusCode).toEqual(200);
-		expect(result.body).toHaveProperty(
-			'message',
-			`Movie with id: ${DATA.movies.id} has been deleted`
-		);
-	});
-
-	test('Delete a movie from the DB, failed, wrong token', async () => {
-		const result = await request(app)
-			.delete(`/movies/${DATA.movies.id}`)
-			.send({ _token: 'fake_token' });
-
-		expect(result.statusCode).toEqual(401);
-		expect(result.body).toHaveProperty('error', {
-			message: 'You must authenticate first.',
-			status: 401
-		});
-	});
+test('health and readiness endpoints respond', async () => {
+  expect((await request(app).get('/health')).status).toBe(200);
+  expect((await request(app).get('/ready')).status).toBe(200);
 });

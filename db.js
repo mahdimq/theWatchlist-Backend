@@ -1,12 +1,11 @@
-/** Database setup for watchlist. */
-
-const { Client } = require('pg');
+const { Pool } = require('pg');
 const { DB_URI } = require('./config');
 
-const client = new Client({
-	connectionString: DB_URI
+const pool = new Pool({
+  connectionString: DB_URI,
+  max: 5,
+  connectionTimeoutMillis: 15000,
+  idleTimeoutMillis: 30000
 });
-
-client.connect();
-
-module.exports = client;
+pool.on('error', () => console.error('Idle PostgreSQL connection failed; it will be replaced.'));
+module.exports = pool;

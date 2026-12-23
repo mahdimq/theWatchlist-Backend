@@ -1,71 +1,15 @@
-const express = require('express');
+const router = require('express').Router();
 const Movie = require('../models/movie');
-const { isAuthenticated } = require('../middleware/auth');
-const router = express.Router({ mergeParams: true });
+const { movieId } = require('../helpers/movieApi');
+const ExpressError = require('../helpers/expressError');
 
-// ######################################################
-// ################# MOVIES TABLE IN DB #################
-// ######################################################
-
-// ADD NEW MOVIE TO DATABASE /movies/add
-router.post('/add', isAuthenticated, async (req, res, next) => {
-	try {
-		const {
-			id,
-			original_title,
-			overview,
-			poster_path,
-			vote_average,
-			release_date,
-			runtime,
-			backdrop_path,
-			tagline
-		} = req.body;
-		const movie = await Movie.addMovie(
-			id,
-			original_title,
-			overview,
-			poster_path,
-			vote_average,
-			release_date,
-			runtime,
-			backdrop_path,
-			tagline
-		);
-		return res.json({ movie, message: 'Movie successfully added to DB' });
-	} catch (err) {
-		return next(err);
-	}
-});
-
-// GET MOVIE BY MOVIE ID FROM DATABASE /movies/:movie
+// The catalogue is populated through authenticated watchlist additions from TMDB.
+// Never let a regular account alter or delete a shared catalogue entry.
+router.post('/add', (req, res, next) => next(new ExpressError('Add movies using your watchlist.', 405)));
+router.delete('/:movie_id', (req, res, next) => next(new ExpressError('Shared movies cannot be deleted.', 405)));
+router.get('/', (req, res, next) => next(new ExpressError('Not found.', 404)));
 router.get('/:movie_id', async (req, res, next) => {
-	try {
-		const movie = await Movie.getMovieById(req.params.movie_id);
-		return res.json({ movie });
-	} catch (err) {
-		return next(err);
-	}
+  try { res.json({ movie: (await Movie.getMovieById(movieId(req.params.movie_id))) || null }); }
+  catch (err) { next(err); }
 });
-
-// GET ALL MOVIES FROM DATABASE /movies/
-router.get('/', isAuthenticated, async (req, res, next) => {
-	try {
-		const movie = await Movie.getAllMovies();
-		return res.json(movie);
-	} catch (err) {
-		return next(err);
-	}
-});
-
-// REMOVE MOVIE FROM DATABASE BY ID /movies/:movie
-router.delete('/:movie_id', isAuthenticated, async (req, res, next) => {
-	try {
-		await Movie.removeMovieById(req.params.movie_id);
-		return res.json({ message: `Movie with id: ${req.params.movie_id} has been deleted` });
-	} catch (err) {
-		return next(err);
-	}
-});
-
 module.exports = router;
